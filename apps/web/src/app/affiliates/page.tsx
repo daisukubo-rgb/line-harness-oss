@@ -43,6 +43,10 @@ export default function AttributionPage() {
   const [detail, setDetail] = useState<RefDetailData | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
+  const [showCreate, setShowCreate] = useState(false)
+  const [createForm, setCreateForm] = useState({ name: '', code: '' })
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState('')
 
   const loadSummary = useCallback(async () => {
     setLoading(true)
@@ -89,6 +93,29 @@ export default function AttributionPage() {
     setTimeout(() => setCopiedCode(null), 2000)
   }
 
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!createForm.name.trim() || !createForm.code.trim()) return
+    setCreating(true)
+    setCreateError('')
+    try {
+      const res = await fetchApi<{ success: boolean; error?: string }>('/api/entry-routes', {
+        method: 'POST',
+        body: JSON.stringify({ name: createForm.name, code: createForm.code }),
+      })
+      if (res.success) {
+        setShowCreate(false)
+        setCreateForm({ name: '', code: '' })
+        loadSummary()
+      } else {
+        setCreateError(res.error || '作成に失敗しました')
+      }
+    } catch {
+      setCreateError('作成に失敗しました')
+    }
+    setCreating(false)
+  }
+
   const formatDate = (iso: string | null) => {
     if (!iso) return '—'
     return new Date(iso).toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -99,7 +126,65 @@ export default function AttributionPage() {
       <Header
         title="流入経路分析"
         description="ref コード別の友だち獲得・クリック実績"
+        action={
+          <button
+            onClick={() => setShowCreate(true)}
+            className="px-4 py-2 min-h-[44px] bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors"
+          >
+            + 流入経路を作成
+          </button>
+        }
       />
+
+      {showCreate && (
+        <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">新しい流入経路を作成</h3>
+          <form onSubmit={handleCreate} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">経路名</label>
+              <input
+                type="text"
+                value={createForm.name}
+                onChange={(e) => setCreateForm((f) => ({ ...f, name: e.target.value }))}
+                placeholder="例: チラシQR、Twitter広告、ウェブサイト"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">refコード（英数字・ハイフン）</label>
+              <input
+                type="text"
+                value={createForm.code}
+                onChange={(e) => setCreateForm((f) => ({ ...f, code: e.target.value.replace(/[^a-zA-Z0-9_-]/g, '') }))}
+                placeholder="例: flyer, twitter-ad, website"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-green-500"
+              />
+              {createForm.code && (
+                <p className="mt-1 text-xs text-gray-400">
+                  URL: {WORKER_BASE}/auth/line?ref={createForm.code}
+                </p>
+              )}
+            </div>
+            {createError && <p className="text-sm text-red-600">{createError}</p>}
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={creating || !createForm.name.trim() || !createForm.code.trim()}
+                className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+              >
+                {creating ? '作成中...' : '作成'}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowCreate(false); setCreateError('') }}
+                className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+              >
+                キャンセル
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Summary cards */}
       {summary && (

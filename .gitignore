@@ -9,4 +9,5 @@ dist/
 .DS_Store
 .env.production
 .env.staging
+.dev.vars
 apps/web/out/
